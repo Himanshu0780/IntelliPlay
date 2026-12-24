@@ -1,0 +1,24 @@
+# IntelliPlay backend — runtime dependencies
+#
+# For test-only packages (pytest, httpx2), see requirements-dev.txt.
+
+fastapi==0.141.1
+uvicorn[standard]==0.52.3
+pydantic==2.13.4
+python-dotenv==1.2.2
+
+# Phase 2 — database + authentication
+sqlalchemy==2.0.52
+psycopg2-binary==2.9.12
+alembic==1.19.1
+python-jose[cryptography]==3.5.0
+bcrypt==5.0.0
+email-validator==2.3.0
+
+# Phase 8 — chess rules engine (move generation, check/checkmate/
+# stalemate detection). The Minimax/Alpha-Beta search and evaluation
+# function in app/algorithms/chess/ are original; this library only
+# supplies board representation and legal-move generation, which is
+# among the most bug-prone areas in chess software to hand-roll.
+chess==1.11.2
+

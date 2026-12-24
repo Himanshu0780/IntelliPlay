@@ -1,0 +1,7 @@
+# Test-only dependencies — not needed in production (Render installs
+# only requirements.txt). Install with:
+#   pip install -r requirements.txt -r requirements-dev.txt
+
+pytest==9.1.1
+httpx2==2.10.0
+pytest-cov==7.1.0  # `pytest --cov=app --cov-report=term-missing` — see tests/README.md

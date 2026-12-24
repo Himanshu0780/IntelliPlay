@@ -1,0 +1,20 @@
+{
+  "name": "intelliplay-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser end-to-end tests for IntelliPlay: a real Chromium driving the built frontend against the real API and database.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 \"./*.test.mjs\"",
+    "test:flows": "node --test --test-concurrency=1 auth.test.mjs tictactoe.test.mjs games.test.mjs settings.test.mjs",
+    "test:appearance": "node --test --test-concurrency=1 accessibility.test.mjs theme.test.mjs chess-board.test.mjs",
+    "screenshots": "node screenshots.mjs",
+    "test:production": "node --test --test-concurrency=1 production.test.mjs",
+    "test:contrast": "node --test --test-concurrency=1 accessibility.test.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  },
+  "optionalDependencies": {
+    "@sparticuz/chromium": "^131.0.0"
+  }
+}

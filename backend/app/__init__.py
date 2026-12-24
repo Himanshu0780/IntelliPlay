@@ -1,0 +1,1 @@
+"""IntelliPlay FastAPI application package."""

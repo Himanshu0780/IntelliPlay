@@ -1,0 +1,130 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/*
+  Design tokens for IntelliPlay.
+  Dark is the default theme (per project spec). Light is a considered
+  complement, not a literal inversion — surfaces stay soft, never stark white.
+  Every color is exposed as an "R G B" triplet so Tailwind's <alpha-value>
+  opacity modifiers (e.g. bg-primary/10) work everywhere.
+*/
+:root {
+  --color-bg: 250 250 252;
+  --color-bg-deep: 244 244 249;
+  --color-surface: 255 255 255;
+  --color-surface-alt: 246 247 251;
+  --color-border: 228 231 238;
+  /* The edge of a form control must be visible (WCAG 1.4.11: 3:1) — the decorative border above isn't. */
+  --color-border-strong: 122 137 158;
+
+  /* Every text/background pair below was measured against WCAG AA (4.5:1): see tests/e2e/accessibility.test.mjs. */
+  --color-primary: 79 70 229;
+  --color-primary-hover: 67 56 202;
+  --color-primary-muted: 224 224 253;
+  --color-secondary: 14 116 144;
+  --color-on-primary: 255 255 255; /* text on a solid primary fill */
+
+  --color-success: 22 120 56;
+  --color-warning: 160 72 8;
+  --color-danger: 185 28 28;
+  --color-on-danger: 255 255 255; /* text on a solid danger fill */
+
+  --color-text: 15 23 42;
+  --color-text-muted: 87 100 122;
+
+  color-scheme: light; /* native controls, scrollbars and autofill follow the theme */
+}
+
+.dark {
+  --color-bg: 11 15 23;
+  --color-bg-deep: 8 11 18;
+  --color-surface: 17 23 34;
+  --color-surface-alt: 23 30 43;
+  --color-border: 27 35 51;
+  --color-border-strong: 95 108 128;
+
+  --color-primary: 129 140 248;
+  --color-primary-hover: 165 175 250;
+  --color-primary-muted: 49 46 92;
+  --color-secondary: 34 211 238;
+  /* The dark theme's accents are LIGHT, so text on a solid fill of one must be dark (white on it is only ~3:1). */
+  --color-on-primary: 11 15 23;
+
+  --color-success: 74 222 128;
+  --color-warning: 251 191 36;
+  --color-danger: 248 113 113;
+  --color-on-danger: 11 15 23;
+
+  --color-text: 241 245 249;
+  --color-text-muted: 148 163 184;
+
+  color-scheme: dark;
+}
+
+* {
+  border-color: rgb(var(--color-border));
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html {
+  background-color: rgb(var(--color-bg)); /* also what you see when you overscroll */
+}
+
+body {
+  @apply bg-bg text-content font-sans antialiased;
+}
+
+/* While the theme is being switched (ThemeContext adds this class for ~300ms) every surface
+   fades together. Fading only <body> made the background crossfade while cards snapped. */
+html.theme-transition,
+html.theme-transition *,
+html.theme-transition *::before,
+html.theme-transition *::after {
+  transition: background-color 0.25s ease, border-color 0.25s ease, color 0.25s ease, fill 0.25s ease,
+    stroke 0.25s ease, box-shadow 0.25s ease !important;
+}
+
+/* Browsers paint autofilled fields their own (light yellow/blue) color, which glares in dark mode. */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: rgb(var(--color-text));
+  caret-color: rgb(var(--color-text));
+  -webkit-box-shadow: 0 0 0 1000px rgb(var(--color-surface-alt)) inset;
+  transition: background-color 9999s ease-out 0s;
+}
+
+h1,
+h2,
+h3 {
+  @apply font-display;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  @apply bg-surface-alt;
+  border-radius: 9999px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

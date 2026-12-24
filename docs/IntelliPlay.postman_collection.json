@@ -1,0 +1,938 @@
+{
+  "info": {
+    "name": "IntelliPlay API",
+    "description": "Health, authentication (incl. change password), dashboard, statistics, profile, achievements, match history, settings, Tic-Tac-Toe, Sudoku, and Chess endpoints, as of Phase 11. More folders are added as later phases add routers (see the root README's Roadmap).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ttt_board",
+      "value": "[]",
+      "type": "string"
+    },
+    {
+      "key": "ttt_started_at",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "ttt_ai_times",
+      "value": "[]",
+      "type": "string"
+    },
+    {
+      "key": "sudoku_puzzle",
+      "value": "[]",
+      "type": "string"
+    },
+    {
+      "key": "chess_fen",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "chess_started_at",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/health",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "health"
+              ]
+            },
+            "description": "No auth required. Returns {status, service, database} \u2014 database is 'connected' or 'unreachable', and the endpoint still returns 200 either way so a transient DB hiccup doesn't flap the whole service's health."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"alice\",\n  \"email\": \"alice@example.com\",\n  \"password\": \"correct-horse-battery\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "register"
+              ]
+            },
+            "description": "Success: 201 with the created user (no password field). 409 if the email or username is already taken. 422 if the password is under 8 characters or the email is malformed."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('token', data.access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"alice@example.com\",\n  \"password\": \"correct-horse-battery\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            },
+            "description": "Success: 200 with a bearer token (also auto-saved to the {{token}} collection variable for the 'Me' request below). 401 on incorrect email or password \u2014 the message is intentionally identical for both cases, so it doesn't reveal which one was wrong."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "me"
+              ]
+            },
+            "description": "Protected route. Run 'Login' first \u2014 it saves the token automatically. 401 with no token or an invalid/expired one."
+          },
+          "response": []
+        },
+        {
+          "name": "Change Password",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// The old token stops working the moment the password changes, so adopt the fresh one.",
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('token', pm.response.json().access_token);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"current_password\": \"correct-horse-battery\",\n  \"new_password\": \"a-brand-new-passphrase\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/change-password",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "change-password"
+              ]
+            },
+            "description": "Returns a fresh token (saved automatically) \u2014 every token issued before the change, on any device, stops working. 400 if the current password is wrong or the new one is unchanged (deliberately not 401); 422 if the new password is under 8 characters or over 72 bytes."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Dashboard",
+      "item": [
+        {
+          "name": "Get Dashboard",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/dashboard",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "dashboard"
+              ]
+            },
+            "description": "Protected route. Returns statistics, ai_performance, recent_games, and recent_sudoku for the signed-in user, computed live from the matches/sudoku_history tables. Honestly all zeros/empty until Phases 6-8 add real gameplay \u2014 run 'Login' first to get a token."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Statistics",
+      "item": [
+        {
+          "name": "Get Statistics",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/statistics",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "statistics"
+              ]
+            },
+            "description": "Protected route. Returns summary numbers, games_by_type, ai_response_time_series, sudoku_performance_series, and difficulty_distribution \u2014 everything the Statistics & Analytics page charts, computed live from matches/sudoku_history."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Profile",
+      "item": [
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile"
+              ]
+            },
+            "description": "Identity plus games_played, win_rate, sudoku_solved, current_streak (consecutive wins, newest first), and achievement_level (Newcomer/Bronze/Silver/Gold/Platinum)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Profile",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"new_username\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/profile",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "profile"
+              ]
+            },
+            "description": "Update username and/or email (both optional). 409 if the new value is already taken."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Achievements",
+      "item": [
+        {
+          "name": "Get Achievements",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/achievements",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "achievements"
+              ]
+            },
+            "description": "All 11 achievements with unlocked, unlocked_at, progress, and threshold. Newly-unlocked achievements also appear in the response of whichever game move/validate call triggered them (newly_unlocked_achievements)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Match History",
+      "item": [
+        {
+          "name": "Get Matches",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/matches",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "matches"
+              ]
+            },
+            "description": "Chess and Tic-Tac-Toe history, newest first. Optional query params: game_type (chess|tictactoe), result (win|loss|draw), difficulty (easy|medium|hard)."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Sudoku History",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/sudoku/history",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sudoku",
+                "history"
+              ]
+            },
+            "description": "Sudoku sessions, newest first. Optional query params: difficulty (easy|medium|hard|expert), completion_status (completed|abandoned)."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Settings",
+      "item": [
+        {
+          "name": "Get Settings",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "settings"
+              ]
+            },
+            "description": "default_difficulty, animation_speed, sound_enabled, achievement_notifications. A user who has never saved anything gets the defaults (reading never writes)."
+          },
+          "response": []
+        },
+        {
+          "name": "Update Settings",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/settings",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "settings"
+              ]
+            },
+            "description": "Send only the fields you want to change. 422 for a value that isn't allowed, an explicit null, or an unknown field.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"default_difficulty\": \"hard\",\n  \"animation_speed\": \"fast\",\n  \"sound_enabled\": true,\n  \"achievement_notifications\": true\n}"
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Reset Statistics",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/settings/reset-statistics",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "settings",
+                "reset-statistics"
+              ]
+            },
+            "description": "PERMANENTLY deletes your match and Sudoku history. Earned achievements are kept unless include_achievements is true. Your settings and other users' data are untouched. Cannot be undone.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"include_achievements\": false\n}"
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Tic-Tac-Toe",
+      "item": [
+        {
+          "name": "New Game",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('ttt_board', JSON.stringify(data.board));",
+                  "    pm.collectionVariables.set('ttt_started_at', data.started_at);",
+                  "    pm.collectionVariables.set('ttt_ai_times', '[]');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/tictactoe/game",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "tictactoe",
+                "game"
+              ]
+            },
+            "description": "Protected route. Returns a fresh 9-cell board and auto-saves it plus a started_at timestamp for the 'Play Move' request below."
+          },
+          "response": []
+        },
+        {
+          "name": "Play Move",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('ttt_board', JSON.stringify(data.board));",
+                  "    pm.collectionVariables.set('ttt_ai_times', JSON.stringify(data.ai_move_times_ms));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"board\": {{ttt_board}},\n  \"position\": 0,\n  \"difficulty\": \"medium\",\n  \"started_at\": \"{{ttt_started_at}}\",\n  \"ai_move_times_ms\": {{ttt_ai_times}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/tictactoe/move",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "tictactoe",
+                "move"
+              ]
+            },
+            "description": "Run 'New Game' first. Change 'position' (0-8) to the empty cell you want to play \u2014 400 if it's already taken or the game already ended. When the game concludes, a Match row is written and Dashboard reflects it immediately."
+          },
+          "response": []
+        },
+        {
+          "name": "Restart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/tictactoe/restart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "tictactoe",
+                "restart"
+              ]
+            },
+            "description": "Equivalent to 'New Game' \u2014 a fresh board and a new started_at."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Sudoku",
+      "item": [
+        {
+          "name": "Generate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('sudoku_puzzle', JSON.stringify(pm.response.json().puzzle));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"difficulty\": \"medium\"\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sudoku/generate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sudoku",
+                "generate"
+              ]
+            },
+            "description": "Auto-saves the puzzle for the requests below. difficulty is one of easy|medium|hard|expert."
+          },
+          "response": []
+        },
+        {
+          "name": "Solve",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"puzzle\": {{sudoku_puzzle}},\n  \"algorithm\": \"csp\",\n  \"include_steps\": true\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sudoku/solve",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sudoku",
+                "solve"
+              ]
+            },
+            "description": "Run 'Generate' first. algorithm is 'backtracking' or 'csp'; include_steps only returns a trace for csp (400 if the puzzle has no solution or conflicting givens)."
+          },
+          "response": []
+        },
+        {
+          "name": "Validate",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"grid\": {{sudoku_puzzle}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sudoku/validate",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sudoku",
+                "validate"
+              ]
+            },
+            "description": "Checks for rule violations. Add difficulty/started_at/algorithm fields (see the README) to record a completed session to history when the grid is fully and correctly solved."
+          },
+          "response": []
+        },
+        {
+          "name": "Hint",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"puzzle\": {{sudoku_puzzle}},\n  \"current\": {{sudoku_puzzle}}\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/sudoku/hint",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "sudoku",
+                "hint"
+              ]
+            },
+            "description": "Reveals the correct value for the most-constrained empty cell in 'current'. 400 if the grid is already full or the puzzle has no solution."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Chess",
+      "item": [
+        {
+          "name": "New Game",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    const data = pm.response.json();",
+                  "    pm.collectionVariables.set('chess_fen', data.fen);",
+                  "    pm.collectionVariables.set('chess_started_at', data.started_at);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chess/game",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chess",
+                "game"
+              ]
+            },
+            "description": "The human always plays White. Auto-saves the FEN and start time for the requests below."
+          },
+          "response": []
+        },
+        {
+          "name": "Play Move",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (pm.response.code === 200) {",
+                  "    pm.collectionVariables.set('chess_fen', pm.response.json().fen);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fen\": \"{{chess_fen}}\",\n  \"move\": \"e2e4\",\n  \"difficulty\": \"medium\",\n  \"started_at\": \"{{chess_started_at}}\",\n  \"ai_move_times_ms\": []\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chess/move",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chess",
+                "move"
+              ]
+            },
+            "description": "Run 'New Game' first. move is UCI notation (e.g. 'e2e4', or 'e7e8q' for a promotion). Set \"resign\": true instead of \"move\" to resign. 400 for an illegal move."
+          },
+          "response": []
+        },
+        {
+          "name": "Undo",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fen_history\": [\"{{chess_fen}}\"]\n}"
+            },
+            "url": {
+              "raw": "{{base_url}}/api/chess/undo",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chess",
+                "undo"
+              ]
+            },
+            "description": "Pass the sequence of FENs after each completed round (frontend-tracked); returns the position before the last one."
+          },
+          "response": []
+        },
+        {
+          "name": "Restart",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{base_url}}/api/chess/restart",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "chess",
+                "restart"
+              ]
+            },
+            "description": "Equivalent to 'New Game'."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

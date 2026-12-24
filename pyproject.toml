@@ -1,0 +1,6 @@
+[tool.pytest.ini_options]
+# Lets test files do `from app.main import app` even though tests/ lives
+# outside backend/ — keeps the top-level tests/ folder the spec asks for
+# without needing sys.path hacks in every conftest.py.
+pythonpath = ["backend"]
+testpaths = ["tests"]

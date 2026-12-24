@@ -1,0 +1,33 @@
+# Render Blueprint — one API web service plus one managed PostgreSQL database.
+# Create it with: Render dashboard -> New -> Blueprint -> pick this repository.
+# Walkthrough, costs and caveats: docs/DEPLOYMENT.md
+databases:
+  - name: intelliplay-db
+    databaseName: intelliplay
+    user: intelliplay
+    plan: free # Render's free databases are time-limited; see docs/DEPLOYMENT.md before relying on it
+
+services:
+  - type: web
+    name: intelliplay-api
+    runtime: python
+    rootDir: backend
+    plan: free # free web services sleep when idle, so the first request after a pause is slow
+    buildCommand: pip install -r requirements.txt
+    # Migrations run on every start (a no-op once up to date). --proxy-headers makes the client address the
+    # rate limiter sees the real visitor rather than Render's proxy.
+    startCommand: alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /api/health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: PYTHON_VERSION
+        value: 3.12.3
+      - key: DATABASE_URL
+        fromDatabase:
+          name: intelliplay-db
+          property: connectionString
+      - key: JWT_SECRET_KEY
+        generateValue: true # a long random value, generated once and kept by Render
+      - key: FRONTEND_URL
+        sync: false # you enter this in the dashboard: your Vercel address, e.g. https://intelliplay.vercel.app
